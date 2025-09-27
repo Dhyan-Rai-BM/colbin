@@ -1,0 +1,76 @@
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: colbin-postgres-dev
+    environment:
+      POSTGRES_DB: colbin_recruitment
+      POSTGRES_USER: colbin_user
+      POSTGRES_PASSWORD: colbin_password
+    volumes:
+      - postgres_dev_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U colbin_user -d colbin_recruitment"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - colbin-dev-network
+
+  # Backend API (Development)
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: colbin-backend-dev
+    environment:
+      NODE_ENV: development
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: colbin_recruitment
+      DB_USER: colbin_user
+      DB_PASSWORD: colbin_password
+      JWT_SECRET: dev-jwt-secret-key
+      JWT_EXPIRES_IN: 24h
+      PORT: 3001
+      FRONTEND_URL: http://localhost:3000
+    volumes:
+      - ./backend:/app
+      - /app/node_modules
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: npm run dev
+    networks:
+      - colbin-dev-network
+
+  # Frontend (Development)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    container_name: colbin-frontend-dev
+    environment:
+      VITE_API_URL: http://localhost:3001/api
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    command: npm run dev
+    networks:
+      - colbin-dev-network
+
+volumes:
+  postgres_dev_data:
+
+networks:
+  colbin-dev-network:
+    driver: bridge
+
